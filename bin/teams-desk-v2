@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Launches the v2 (native Edge app) build: this process is a tray icon only,
+# it starts/attaches to a real Edge app-mode window for Teams itself.
+set -euo pipefail
+APP_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+ELECTRON="$APP_DIR/node_modules/electron/dist/electron"
+if [[ ! -x "$ELECTRON" ]]; then
+  echo "Electron runtime missing; run: npm ci && node node_modules/electron/install.js" >&2
+  exit 1
+fi
+exec "$ELECTRON" "$APP_DIR/src/v2/main.js" "$@"

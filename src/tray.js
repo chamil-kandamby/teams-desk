@@ -8,10 +8,11 @@ const TRAY_DIR = path.join(__dirname, '..', 'assets', 'tray');
 // A tray icon that is torn down and rebuilt whenever the StatusNotifierWatcher
 // restarts, so it survives screen locks and GNOME Shell restarts.
 class ResilientTray {
-  constructor({ tooltip, buildMenu, onClick }) {
+  constructor({ tooltip, buildMenu, onClick, trayDir = TRAY_DIR }) {
     this.tooltip = tooltip;
     this.buildMenu = buildMenu;
     this.onClick = onClick;
+    this.trayDir = trayDir;
     this.tray = null;
     this.count = 0;
     this.rebuildTimer = null;
@@ -65,7 +66,7 @@ class ResilientTray {
 
   image() {
     const n = Math.min(this.count, 10);
-    return nativeImage.createFromPath(path.join(TRAY_DIR, `tray-${n}.png`));
+    return nativeImage.createFromPath(path.join(this.trayDir, `tray-${n}.png`));
   }
 }
 

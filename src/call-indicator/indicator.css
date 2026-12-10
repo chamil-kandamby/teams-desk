@@ -1,0 +1,78 @@
+:root {
+  color-scheme: dark;
+  --bg: #1f1f1f;
+  --border: #3d3d3d;
+  --text: #f0f0f0;
+  --live: #d13438;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  -webkit-app-region: drag;
+  user-select: none;
+  overflow: hidden;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  flex-shrink: 0;
+}
+
+#time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  -webkit-app-region: no-drag;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+button.icon svg {
+  fill: currentColor;
+}
+
+button.icon.off {
+  background: var(--live);
+}
+
+button.icon:hover {
+  filter: brightness(1.15);
+}
+

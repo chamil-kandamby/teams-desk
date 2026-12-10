@@ -44,6 +44,8 @@ class WindowManager {
     this.main = win;
     if (size.maximized) win.maximize();
     if (show) win.once('ready-to-show', () => this.show(win));
+    // Temporary: so console output (ours and Teams' own) is visible without a terminal.
+    if (process.env.TEAMS_DESK_DEBUG_WINDOWS) win.webContents.once('did-finish-load', () => win.webContents.openDevTools({ mode: 'detach' }));
 
     win.on('close', (event) => {
       if (this.quitting) return;
@@ -132,19 +134,47 @@ class WindowManager {
   attach(win, { kind }) {
     const wc = win.webContents;
 
-    wc.setWindowOpenHandler(({ url }) => {
+    // Temporary: sandboxed renderers don't forward console.log to our stdout
+    // on their own, so mirror it here while debugging the call popup.
+    if (process.env.TEAMS_DESK_DEBUG_WINDOWS) {
+      wc.on('console-message', (_e, level, message) => {
+        console.log(`[console:${kind}:${level}]`, message);
+      });
+    }
+
+    wc.setWindowOpenHandler(({ url, frameName, features, disposition }) => {
+      if (process.env.TEAMS_DESK_DEBUG_WINDOWS) {
+        console.log(`[window-open:${kind}]`, { url, frameName, features, disposition });
+      }
       if (links.isMeeting(url)) {
         this.openWindow(url, 'call');
         return { action: 'deny' };
       }
       if (url === 'about:blank' || links.isAuth(url) || links.isTeams(url)) {
-        return { action: 'allow', overrideBrowserWindowOptions: { ...baseOptions(this.settings.get('zoom')), width: 1000, height: 720 } };
+        // Teams sizes/positions this itself for small popups (e.g. the floating
+        // call bar); only fall back to a full window when it didn't ask for a size.
+        const requested = parsePopupFeatures(features);
+        const width = requested.width || 1000;
+        const height = requested.height || 720;
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            ...baseOptions(this.settings.get('zoom')),
+            width,
+            height,
+            minWidth: Math.min(480, width),
+            minHeight: Math.min(400, height),
+            ...(requested.left != null ? { x: requested.left } : {}),
+            ...(requested.top != null ? { y: requested.top } : {}),
+          },
+        };
       }
       openExternal(url);
       return { action: 'deny' };
     });
 
-    wc.on('did-create-window', (child, { url }) => {
+    wc.on('did-create-window', (child, { url, frameName }) => {
+      if (process.env.TEAMS_DESK_DEBUG_WINDOWS) console.log(`[did-create-window:${kind}]`, { url, frameName });
       if (links.isTeams(url)) this.track(child, 'window');
       else this.attachPopup(child, url);
     });
@@ -224,6 +254,20 @@ class WindowManager {
       return { action: 'deny' };
     });
   }
+}
+
+// Parses a window.open() features string ("width=300,height=600,left=800,...")
+// into the numeric fields we care about for sizing/positioning a popup.
+function parsePopupFeatures(features) {
+  const out = {};
+  if (!features) return out;
+  for (const part of features.split(',')) {
+    const [key, value] = part.split('=');
+    if (!key || !['width', 'height', 'left', 'top'].includes(key.trim())) continue;
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) out[key.trim()] = Math.round(n);
+  }
+  return out;
 }
 
 function baseOptions(zoom) {

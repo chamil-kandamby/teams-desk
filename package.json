@@ -15,6 +15,7 @@
   "repository": "github:chamil-kandamby/teams-desk",
   "scripts": {
     "start": "electron .",
+    "start:v2": "electron src/v2/main.js",
     "test": "node --test test/*.test.js",
     "icons": "python3 scripts/make-icons.py",
     "install-desktop": "bash scripts/install.sh",
