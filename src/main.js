@@ -10,7 +10,6 @@ const { DesktopBus } = require('./desktop-bus');
 const { ResilientTray } = require('./tray');
 const { WindowManager, PARTITION } = require('./windows');
 const { setupSession } = require('./session');
-const { CallIndicator } = require('./call-indicator');
 
 const APP_ID = 'teams-desk';
 const DESKTOP_ID = `${APP_ID}.desktop`;
@@ -34,7 +33,6 @@ let settings;
 let windows;
 let tray;
 let bus = null;
-let callIndicator;
 
 // What "Start on login" runs: the AppImage, the installed binary, or the
 // source-tree launcher.
@@ -68,23 +66,6 @@ function joinFromClipboard() {
 
 function shorten(text, max = 48) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
-// Clicks Teams' own mic/camera control (no API for this), matched by its
-// accessible label (e.g. "Mute"/"Unmute", "Turn camera on/off"). Scoped to a
-// toolbar landmark when one exists, so it doesn't catch an unrelated button
-// with a similar label (e.g. "Mute <participant>" in an open People panel).
-function clickTeamsControl(label) {
-  const js = `(() => {
-    const scope = document.querySelector('[role="toolbar"]') || document;
-    const button = [...scope.querySelectorAll('button[aria-label]')]
-      .find((b) => b.getAttribute('aria-label').toLowerCase().includes(${JSON.stringify(label)}));
-    if (button) button.click();
-    return Boolean(button);
-  })()`;
-  return windows.main.webContents.executeJavaScript(js).catch((err) => {
-    console.error(`[call-indicator] couldn't toggle "${label}":`, err.message);
-  });
 }
 
 function buildTrayMenu() {
@@ -160,19 +141,7 @@ async function start() {
 
   setupSession(session.fromPartition(PARTITION), { isPrimary: (wc) => windows.isPrimary(wc) });
 
-  callIndicator = new CallIndicator({
-    onToggleMic: () => clickTeamsControl('mute'),
-    onToggleCamera: () => clickTeamsControl('camera'),
-  });
-
   ipcMain.on('teams-desk:focus', (event) => windows.show(BrowserWindow.fromWebContents(event.sender)));
-  // Only the main window's call media matters here: a call already in its own
-  // window (meeting link, "Audio call" popup) is already visible on its own.
-  ipcMain.on('teams-desk:call-media', (event, status) => {
-    if (BrowserWindow.fromWebContents(event.sender) !== windows.main) return;
-    if (status.active) callIndicator.update(status);
-    else callIndicator.hide();
-  });
 
   const link = linkFromArgs(process.argv);
   windows.createMain({ url: link && !links.isMeeting(link) ? link : links.START_URL, show: !startHidden });
